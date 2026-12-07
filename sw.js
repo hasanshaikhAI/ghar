@@ -1,6 +1,6 @@
 // Offline: the shell and the job audio come from the cache; the page itself is network-first so updates arrive.
 // ptr.json and the API are never cached here.
-const V = "ghar-10121dc2";
+const V = "ghar-7f930021";
 const SHELL = ["./", "index.html", "style.css", "app.js", "api.js", "ui.js", "i18n.js", "her.js", "house.js",
   "manifest.webmanifest", "icon-192.png", "icon-512.png", "audio/index.json"];
 
