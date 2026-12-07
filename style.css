@@ -167,3 +167,14 @@ input.inp, textarea.inp { width: 100%; border: 1px solid var(--line); border-rad
 .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .row2.line { padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
 .row2.line:last-child { border-bottom: 0; }
+
+/* her side, voice-first: the card speaks; the green tick is the only thing to learn */
+.job { cursor: pointer; }
+.dn { flex-direction: column; gap: 0; min-width: 76px; height: 64px; }
+.dn b { font-size: 28px; font-weight: 500; line-height: 1; }
+.dn small { font-size: 12px; font-weight: 400; opacity: .9; }
+.job.done .dn { height: 64px; }
+.spk { pointer-events: none; }
+.help { width: 44px; height: 44px; border-radius: 22px; border: 1px solid var(--line); background: #fff; font-size: 18px; flex: none; }
+.dishh { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.say { width: 52px; height: 52px; border-radius: 26px; background: var(--act); color: #fff; font-size: 22px; flex: none; }

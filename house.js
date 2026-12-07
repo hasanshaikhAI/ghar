@@ -11,6 +11,9 @@ export async function start(r, me) {
   document.documentElement.lang = "en";
   document.title = "Ghar";
   st.tab = store.get("htab", "today");
+  st.days = applyQueued(store.get("hdays") || []);
+  st.ref = store.get("ref") || { addable: [], people: {}, dishes: {}, ingredients: {} };
+  st.asks = store.get("asks") || [];
   render();
   await refresh();
   setInterval(refresh, 2 * 60 * 1000);
@@ -40,7 +43,7 @@ const addDays = (iso, n) => new Date(new Date(iso + "T12:00:00+05:30").getTime()
 const rs = (n) => "Rs " + Number(n).toLocaleString("en-IN");
 const lower = (s) => s.charAt(0).toLowerCase() + s.slice(1);
 const MEAL = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner" };
-const SERVED = { breakfast: "at 9", lunch: "1–2 pm", dinner: "6–7 pm" };
+const SERVED = { breakfast: "at 9", lunch: "1–2 pm", dinner: "ready by 6 pm" };
 const CUTOFF = { breakfast: "8 am", lunch: "10 am", dinner: "3 pm" };
 
 function nav() {
@@ -285,7 +288,7 @@ function didiTab() {
   Promise.all([call("GET", `/api/month?ym=${st.ym}`), call("GET", "/api/profile")]).then(([mo, pr]) => {
     const profile = el("div", { class: "card", style: "padding:4px 16px" }, [
       ["Name", en(pr.name)], ["Phone", pr.phone || "to add"], ["Started", fmtDate(pr.start, { day: "numeric", month: "long", year: "numeric" })],
-      ["Hours", pr.hours || "8 am – 7 pm"], ["Salary", rs(pr.salary || 20000) + ", on the 1st"], ["Language", "Hindi (Bengali too)"],
+      ["Hours", pr.hours || "8 am – 6 pm"], ["Salary", rs(pr.salary || 20000) + ", on the 1st"], ["Language", "Hindi (Bengali too)"],
       ["Emergency contact", pr.emergency || "to add"], ["Aadhaar", pr.aadhaar_last4 ? "•••• " + pr.aadhaar_last4 : "to add"],
     ].map(([k, v]) => el("div", { class: "row2 line" }, el("span", { class: "m" }, k), el("span", {}, v))));
     if (st.ym < pr.start.slice(0, 7)) {

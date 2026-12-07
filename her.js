@@ -1,9 +1,9 @@
 // Her side. Release 1: one screen, today's jobs. A meal job opens its dishes.
 import { applyQueued, cached, phoneNow, phoneToday, store, write } from "./api.js";
-import { confirmSheet, el, onLongPress, sheet, speak, toast } from "./ui.js";
+import { confirmSheet, el, onLongPress, say, sheet, toast } from "./ui.js";
 import { LANGS, dateLine, digits, t, weekday } from "./i18n.js";
 
-const st = { me: null, lang: "hi", days: [], online: true, ref: null, audio: {} };
+const st = { me: null, lang: "hi", days: [], online: true, ref: null, audio: {}, speech: {} };
 let root;
 
 export async function start(r, me) {
@@ -11,8 +11,11 @@ export async function start(r, me) {
   st.me = me;
   st.lang = store.get("lang", "hi");
   document.documentElement.lang = st.lang;
-  try { st.audio = await (await fetch("audio/index.json")).json(); } catch { st.audio = {}; }
+  st.days = applyQueued(store.get("days") || []);
+  st.ref = store.get("ref");
   render();
+  try { st.audio = await (await fetch("audio/index.json")).json(); render(); } catch { st.audio = {}; }
+  try { st.speech = await (await fetch("speech.json")).json(); } catch { st.speech = {}; }
   await refresh();
   setInterval(refresh, 5 * 60 * 1000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
@@ -31,6 +34,7 @@ async function refresh() {
 }
 
 const L = () => st.lang;
+const S = (k) => st.speech?.[k]?.[st.lang] || "";
 const tx = (o) => (o ? o[L()] || o.en || "" : "");
 const today = () => st.days.find((x) => x.date === phoneToday()) || null;
 const person = (who) => tx(st.ref?.people?.[who]) || who;
@@ -50,6 +54,7 @@ function setLang(l) {
   store.set("lang", l);
   document.documentElement.lang = l;
   render();
+  say([S("lang")], l);
 }
 
 function header(day) {
@@ -62,7 +67,8 @@ function header(day) {
       el("h1", {}, t("hello", L(), { name: tx(st.me.name) })),
       el("div", { class: "langs" }, LANGS.map(([k, label]) =>
         el("button", { class: k === L() ? "on" : "", onclick: () => setLang(k), "aria-label": label }, label)))),
-    el("p", { class: "sub" }, subs.join(" · ")),
+    el("div", { class: "status" }, el("p", { class: "sub" }, subs.join(" · ")),
+      el("button", { class: "help", "aria-label": "?", onclick: () => say([S("how")], L()) }, "🔊")),
     jobs.length ? el("div", { class: "prog" }, el("i", { style: `width:${Math.round((100 * done) / jobs.length)}%` })) : null,
     jobs.length ? el("p", { class: "sub" }, t("progress", L(), { done, total: jobs.length })) : null,
   );
@@ -81,6 +87,23 @@ function mealLine(day, meal) {
   return m.dishes.map((x) => tx(x.name)).join(" · ");
 }
 
+function spoken(j) {
+  return j.text.pending && L() !== "en" ? S("new_job") : tx(j.text);
+}
+
+function nextUndone(after) {
+  const jobs = (today()?.jobs || []).filter((x) => x.kind !== "info");
+  const i = jobs.indexOf(after);
+  return jobs.slice(i + 1).find((x) => !x.done) || jobs.find((x) => !x.done) || null;
+}
+
+function hear(j, day, meal) {
+  const parts = [spoken(j), j.text.pending ? null : tx(j.sub), j.details || null];
+  const m = meal ? day?.meals?.[meal] : null;
+  if (m?.dishes?.length) parts.push(S("food"), ...m.dishes.map((x) => tx(x.name)));
+  say(parts, L());
+}
+
 function card(j, day, isNow) {
   const text = j.text.pending && L() !== "en" ? j.text.en : tx(j.text);
   const meal = (j.action || "").startsWith("meal:") ? j.action.slice(5) : null;
@@ -89,7 +112,7 @@ function card(j, day, isNow) {
   if (j.kind === "added") flags.push(el("p", { class: "flag" }, t("added_flag", L(), { name: person(j.by) })));
   if (j.rolled_from) flags.push(el("p", { class: "roll" }, t("left_from", L(), { day: weekday(j.rolled_from, L()) })));
   const sub = meal ? mealLine(day, meal) : tx(j.sub);
-  const body = el("div", { class: "tx", onclick: opens ? () => (meal ? dishSheet(day, meal, text) : voiceSheet(j)) : null },
+  const body = el("div", { class: "tx" },
     ...flags,
     j.time ? el("p", { class: "t" }, digits(j.time.replace(/^0/, ""), L()) + (isNow ? " · " + t("now", L()) : "")) : null,
     el("p", { class: "n", "data-k": j.id }, text),
@@ -102,19 +125,34 @@ function card(j, day, isNow) {
   if (n) onLongPress(n, () => flagLine(j, text));
   const hasAudio = !!st.audio[`${L()}|${text}`];
   const cls = ["job", j.done && "done", isNow && "now", j.kind === "added" && "added", j.kind === "info" && "info", opens && "tap"].filter(Boolean).join(" ");
-  return el("div", { class: cls },
+  // The whole card speaks (she can't read it); a meal or the ask also opens. Only the green tick marks it done.
+  const open = () => {
+    if (j.kind === "info") return say([text], L());
+    hear(j, day, meal);
+    if (meal) dishSheet(day, meal, text);
+    else if (j.action === "ask") voiceSheet(j);
+  };
+  return el("div", { class: cls, onclick: open },
     el("div", { class: "ic", "aria-hidden": "true" }, j.icon || "•"),
     body,
-    j.kind !== "info" && hasAudio ? el("button", { class: "spk", "aria-label": "🔊", onclick: () => speak(text, L()) }, "🔊") : null,
-    j.kind !== "info" ? el("button", { class: "dn", onclick: () => toggle(j) }, j.done ? "✓" : t("done_btn", L())) : null,
+    j.kind !== "info" && hasAudio ? el("span", { class: "spk", "aria-hidden": "true" }, "🔊") : null,
+    j.kind !== "info" ? el("button", { class: "dn", "aria-label": t("done_btn", L()), onclick: (e) => { e.stopPropagation(); toggle(j); } },
+      el("b", {}, "✓"), j.done ? null : el("small", {}, t("done_btn", L()))) : null,
   );
 }
 
 async function toggle(j) {
-  if (j.done && !(await confirmSheet(t("undo_q", L()), t("yes", L()), t("no", L())))) return;
+  if (j.done) {
+    say([S("undo_q")], L());
+    if (!(await confirmSheet(t("undo_q", L()), "✓ " + t("yes", L()), "✕ " + t("no", L())))) return;
+  }
   j.done = !j.done;
   store.set("days", st.days);
   render();
+  if (j.done) {
+    const n = nextUndone(j);
+    say([S("done"), ...(n ? [S("next"), spoken(n)] : [S("all_done")])], L());
+  }
   try {
     await write("POST", "/api/tick", { key: j.key, done: j.done });
   } catch {
@@ -128,6 +166,8 @@ async function checkIn() {
   const at = phoneNow();
   if (d) { d.state = "worked"; d.checkin = at; store.set("days", st.days); }
   render();
+  const first = (d?.jobs || []).find((x) => x.kind !== "info" && !x.done);
+  say([S("greet"), ...(first ? [S("first"), spoken(first)] : [])], L());
   await write("POST", "/api/checkin", { date: phoneToday(), at });
 }
 
@@ -148,7 +188,9 @@ function dishSheet(day, meal, title) {
     const forWho = x.for === 1 ? t("for_1", L()) : t("for_n", L(), { n: x.for });
     const names = x.for_names && x.for_names.length < (m.eaters || []).length ? x.for_names.map(person).join(", ") : null;
     kids.push(el("div", { class: "card" },
-      el("h3", {}, tx(x.name), el("span", { class: x.kind === "veg" ? "tag v" : "tag" }, [forWho, role].filter(Boolean).join(" · "))),
+      el("div", { class: "dishh" },
+        el("h3", {}, tx(x.name), el("span", { class: x.kind === "veg" ? "tag v" : "tag" }, [forWho, role].filter(Boolean).join(" · "))),
+        el("button", { class: "say", "aria-label": "🔊", onclick: () => say([x.say?.[L()], x.say_ing?.[L()]], L()) }, "🔊")),
       names ? el("p", { class: "sub" }, names) : null,
       x.from_lunch ? el("p", { class: "tip" }, t("from_lunch", L())) : null,
       meal === "lunch" && dinnerFromLunch.has(x.dish) ? el("p", { class: "tip" }, t("cook_double", L())) : null,
@@ -159,7 +201,7 @@ function dishSheet(day, meal, title) {
       x.tip ? el("p", { class: "tip" }, tx(x.tip)) : null,
     ));
   }
-  const s = sheet(...kids, el("button", { class: "btn o", onclick: () => s.close() }, t("close", L())));
+  const s = sheet(...kids, el("button", { class: "btn o", onclick: () => s.close() }, "✕ " + t("close", L())));
 }
 
 function voiceSheet(j) {
@@ -204,9 +246,10 @@ function voiceSheet(j) {
 function render() {
   const day = today();
   const kids = [];
+  if (st.me.preview) kids.push(el("p", { class: "banner" }, `Preview of ${st.me.name?.en || "her"}'s screen, with today's real jobs. Nothing you tap is saved.`));
   if (!st.online) kids.push(el("p", { class: "banner" }, t("offline", L())));
   if (day && ["off", "house_off"].includes(day.state)) {
-    kids.push(el("p", { class: "card" }, "🌴 " + t("day_off", L())));
+    kids.push(el("p", { class: "card", onclick: () => say([S("day_off")], L()) }, "🌴 " + t("day_off", L())));
   } else if (day) {
     if (day.state === "pending" && !day.checkin) {
       kids.push(el("button", { class: "here", onclick: checkIn }, "👋 " + t("here_btn", L())), el("p", { class: "hint" }, t("here_hint", L())));

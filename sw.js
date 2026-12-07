@@ -1,16 +1,17 @@
-// Offline: the shell and the job audio come from the cache; the page itself is network-first so updates arrive.
+// Offline: the shell, job audio and phrases come from the cache; the page itself is network-first so updates arrive.
 // ptr.json and the API are never cached here.
-const V = "ghar-7f930021";
+const V = "ghar-b2db153e";
 const SHELL = ["./", "index.html", "style.css", "app.js", "api.js", "ui.js", "i18n.js", "her.js", "house.js",
-  "manifest.webmanifest", "icon-192.png", "icon-512.png", "audio/index.json"];
+  "manifest.webmanifest", "icon-192.png", "icon-512.png", "speech.json", "audio/index.json", "audio/core.json"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil((async () => {
     const c = await caches.open(V);
     await c.addAll(SHELL);
     try {
-      const ix = await (await fetch("audio/index.json", { cache: "no-store" })).json();
-      await c.addAll([...new Set(Object.values(ix))].map((f) => "audio/" + f));
+      // jobs and phrases now; each dish's spoken list is cached the first time she plays it
+      const core = await (await fetch("audio/core.json", { cache: "no-store" })).json();
+      await c.addAll(core.map((f) => "audio/" + f));
     } catch { /* audio is a nice-to-have */ }
     self.skipWaiting();
   })());

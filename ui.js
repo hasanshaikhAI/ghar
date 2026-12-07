@@ -18,21 +18,48 @@ export function toast(text, ms = 2600) {
   setTimeout(() => t.remove(), ms);
 }
 
+// Speech. She reads neither Hindi nor Bengali (7 Dec), so the app speaks: a made clip when there is one,
+// else the phone's own Hindi or Bengali voice, else silence. A new say() cuts off the one before.
 let audioIndex = null;
 let playing = null;
-export async function speak(text, lang) {
-  try {
-    if (!audioIndex) audioIndex = await (await fetch("audio/index.json")).json();
-    const f = audioIndex[`${lang}|${text}`];
-    if (!f) return false;
-    if (playing) playing.pause();
-    playing = new Audio("audio/" + f);
-    await playing.play();
-    return true;
-  } catch {
-    return false;
+let seq = 0;
+
+async function index() {
+  if (!audioIndex) {
+    try { audioIndex = await (await fetch("audio/index.json")).json(); } catch { audioIndex = {}; }
   }
+  return audioIndex;
 }
+
+async function playOne(text, lang, my) {
+  const f = (await index())[`${lang}|${text}`];
+  if (my !== seq) return;
+  if (f) {
+    playing = new Audio("audio/" + f);
+    await new Promise((ok) => { playing.onended = ok; playing.onerror = ok; playing.play().catch(ok); setTimeout(ok, 60000); });
+    return;
+  }
+  try {
+    const voice = speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith(lang));
+    if (!voice) return;
+    const u = new SpeechSynthesisUtterance(text);
+    u.voice = voice;
+    u.lang = voice.lang;
+    u.rate = 0.9;
+    await new Promise((ok) => { u.onend = ok; u.onerror = ok; speechSynthesis.speak(u); setTimeout(ok, 30000); });
+  } catch { /* no voice on this phone */ }
+}
+
+export function say(parts, lang) {
+  const list = parts.filter(Boolean);
+  const my = ++seq;
+  (window.__said = window.__said || []).push(...list);
+  if (playing) playing.pause();
+  try { speechSynthesis.cancel(); } catch { /* none */ }
+  (async () => { for (const text of list) { if (my !== seq) return; await playOne(text, lang, my); } })();
+}
+
+export const speak = (text, lang) => say([text], lang);
 
 export function sheet(...content) {
   const back = el("div", { class: "sheet-back", onclick: (e) => { if (e.target === back) back.remove(); } });
