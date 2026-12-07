@@ -168,7 +168,7 @@ const SWAPPABLE = new Set(["meat", "veg", "dal", "breakfast"]);
 
 function dishText(meal, x) {
   const n = meal === "breakfast" ? (x.for_names.length < Object.keys(st.ref.people || {}).length ? ` (${x.for_names.map(person).join(", ")})` : "") : ` (${x.for})`;
-  return en(x.name) + n + (x.from_lunch ? ", from lunch" : "");
+  return (x.teach ? "🎓 " : "") + en(x.name) + n + (x.from_lunch ? ", from lunch" : "");
 }
 
 function changeMeal(day, meal) {
@@ -241,7 +241,7 @@ function menuTab() {
         : el("p", { class: "empty" }, "Nothing recorded yet. Her leftovers taps switch on in a week or two."));
   }).catch(() => left.replaceChildren(el("p", { class: "empty" }, "Leftovers need the laptop.")));
   return [
-    el("header", { class: "top" }, el("h1", {}, "Menu, this week"), el("p", { class: "sub" }, "The number is how many it's cooked for.")),
+    el("header", { class: "top" }, el("h1", {}, "Menu, this week"), el("p", { class: "sub" }, "The number is how many it's cooked for. 🎓 is new to her: someone cooks it with her the first time.")),
     el("main", {}, ...cards, left),
   ];
 }

@@ -25,6 +25,8 @@ export const S = {
   mins:         { hi: "{m} मिनट", bn: "{m} মিনিট", en: "{m} min" },
   ingredients:  { hi: "सामान", bn: "উপকরণ", en: "Ingredients" },
   from_lunch:   { hi: "दोपहर वाला ही, गरम करके", bn: "দুপুরেরটাই, গরম করে", en: "from lunch, warmed up" },
+  teach_tag:    { hi: "🎓 नई डिश", bn: "🎓 নতুন রান্না", en: "🎓 New dish" },
+  teach_line:   { hi: "पहली बार भैया साथ में बनाएँगे", bn: "প্রথমবার দাদা সঙ্গে থেকে শেখাবেন", en: "The first time, it's cooked together with you" },
   cook_double:  { hi: "रात के लिए भी इसी में बनाएँ", bn: "রাতের জন্যও এতেই রাঁধুন", en: "make enough for dinner too" },
   menu_not_set: { hi: "आज का खाना अभी तय नहीं हुआ", bn: "আজকের খাবার এখনও ঠিক হয়নি", en: "Menu not set yet" },
   close:        { hi: "बंद करें", bn: "বন্ধ করুন", en: "Close" },

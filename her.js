@@ -187,15 +187,17 @@ function dishSheet(day, meal, title) {
     const role = x.role === "main" && x.kind === "veg" && day.meals.veg_day ? t("main_for", L(), { name: person(day.meals.veg_who) }) : x.kind === "veg" || x.kind === "dal" ? t(x.role, L()) : null;
     const forWho = x.for === 1 ? t("for_1", L()) : t("for_n", L(), { n: x.for });
     const names = x.for_names && x.for_names.length < (m.eaters || []).length ? x.for_names.map(person).join(", ") : null;
+    const vid = L() === "bn" && x.video_bn ? x.video_bn : x.video; // a Bengali video when there is one, for her own language
     kids.push(el("div", { class: "card" },
       el("div", { class: "dishh" },
         el("h3", {}, tx(x.name), el("span", { class: x.kind === "veg" ? "tag v" : "tag" }, [forWho, role].filter(Boolean).join(" · "))),
         el("button", { class: "say", "aria-label": "🔊", onclick: () => say([x.say?.[L()], x.say_ing?.[L()]], L()) }, "🔊")),
       names ? el("p", { class: "sub" }, names) : null,
+      x.teach ? el("p", { class: "tip" }, el("span", { class: "tag w" }, t("teach_tag", L())), " ", t("teach_line", L())) : null,
       x.from_lunch ? el("p", { class: "tip" }, t("from_lunch", L())) : null,
       meal === "lunch" && dinnerFromLunch.has(x.dish) ? el("p", { class: "tip" }, t("cook_double", L())) : null,
-      x.video ? el("a", { class: "vid", href: `https://www.youtube.com/watch?v=${x.video.id}`, target: "_blank", rel: "noopener" },
-        el("b", {}, "▶"), el("span", {}, t("watch", L()), x.video.mins ? el("small", {}, t("mins", L(), { m: x.video.mins })) : null)) : null,
+      vid ? el("a", { class: "vid", href: `https://www.youtube.com/watch?v=${vid.id}`, target: "_blank", rel: "noopener" },
+        el("b", {}, "▶"), el("span", {}, t("watch", L()), vid.mins ? el("small", {}, t("mins", L(), { m: vid.mins })) : null)) : null,
       x.ing && x.ing.length ? el("ul", { class: "ing" }, x.ing.map((i) =>
         el("li", {}, el("span", {}, tx(st.ref?.ingredients?.[i.i]) || i.i), el("span", {}, fmtQty(i.qty, i.unit))))) : null,
       x.tip ? el("p", { class: "tip" }, tx(x.tip)) : null,
